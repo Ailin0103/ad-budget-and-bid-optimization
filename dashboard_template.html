@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad Budget and Bid Optimization</title>
+<style>
+:root{font:15px/1.5 system-ui,sans-serif;color:#142b43;background:#f2f5f7}
+*{box-sizing:border-box}body{margin:0}main{max-width:1040px;margin:auto;padding:30px 18px}
+header{background:#142d43;color:white;padding:28px;border-radius:16px}
+h1{font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.15;margin:0 0 8px}h2{font-size:1.2rem;margin:0 0 10px}p{margin:0 0 8px}
+.card{background:white;border:1px solid #d9e3ea;border-radius:13px;padding:18px;margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}label{display:block;font-weight:650}
+input,select{width:100%;font:inherit;padding:8px;border:1px solid #758798;border-radius:6px;margin-top:5px;color:inherit}
+.value{font-size:1.5rem;font-weight:720}.muted{color:#43596b}.status{margin:12px 0 0;font-weight:650}
+.track{height:9px;background:#e6edf2;border-radius:5px;margin-top:4px}.fill{height:100%;background:#61758a;border-radius:5px}.optimized{background:#08786c}
+.table-scroll{overflow-x:auto}.auction-table{min-width:620px}.compact{max-width:380px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #dce4eb}a{color:#075f57}
+:focus-visible{outline:3px solid #08786c;outline-offset:2px}
+@media(max-width:610px){.grid{grid-template-columns:1fr}.card{padding:13px}th,td{padding:7px 4px}}
+</style>
+<main>
+<header><h1>Ad Budget and Bid Optimization</h1><p>Compare four simulated auction policies, then explore budget allocation with bids held fixed.</p></header>
+<section class="card">
+<h2>Phase 2 · Auction policy comparison</h2>
+<label class="compact">Holdout scenario<select id="scenario"></select></label>
+<p id="auction-summary" class="status" role="status"></p>
+<p class="muted">All policies plan the same 2,000 daily budget. Bids and inventory can limit delivered spend. Each row averages 1,000 simulated days.</p>
+<div class="table-scroll"><table class="auction-table">
+<thead><tr><th scope="col">Policy</th><th scope="col">Delivered spend</th><th scope="col">Paid orders</th><th scope="col">CPA</th><th scope="col">Net contribution</th></tr></thead>
+<tbody id="auction-comparison"></tbody>
+</table></div>
+</section>
+<section class="card">
+<h2>Planned budgets and maximum CPC bids</h2>
+<label class="compact">Policy<select id="policy"></select></label>
+<div class="table-scroll"><table>
+<thead><tr><th scope="col">Channel</th><th scope="col">Daily budget</th><th scope="col">Maximum CPC bid</th></tr></thead><tbody id="auction-plan"></tbody>
+</table></div>
+<p><a href="auction_results.md">Read the auction simulation and validation report</a></p>
+</section>
+<section class="card"><h2>Phase 1 · Fixed-bid budget planner</h2><div class="grid">
+<label>Daily budget<input id="budget" type="number" min="50" step="50"></label>
+<label>Gross margin per order<input id="margin" type="number" min="0.01" step="any"></label>
+<label>Minimum net contribution<input id="floor" type="number" step="any"></label>
+</div><p id="status" class="status" role="status"></p></section>
+<section class="card" id="forecast" hidden><h2>Projected daily performance</h2><div class="grid" id="metrics"></div></section>
+<section class="card" id="comparison" hidden><h2>Channel allocation</h2><p class="muted">Bar length shows planned spend as a share of the channel’s capacity. Marginal orders use the next 50 units of spend on the fitted curve.</p>
+<table><thead><tr><th scope="col">Channel / capacity</th><th scope="col">Current mix</th><th scope="col">Optimized</th><th scope="col">Orders per next 50</th></tr></thead><tbody id="allocations"></tbody></table></section>
+<p class="card"><a href="results.md">Read the holdout and stress-test results</a></p>
+</main>
+<script id="project-data" type="application/json">__PROJECT_DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById("project-data").textContent);
+const get = id => document.getElementById(id);
+const inputs = ["budget", "margin", "floor"].map(get);
+inputs.forEach((input, i) => { input.value = [data.defaultBudget, data.defaultMargin, data.defaultFloor][i]; });
+const format = (value, digits = 0) => value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const predict = (spend, i) => -data.fits[i][0] * Math.expm1(-spend / data.fits[i][1]);
+function render() {
+  const [budget, margin, floor] = inputs.map(input => input.valueAsNumber);
+  const frontier = data.frontier[budget];
+  const ready = Boolean(frontier && budget >= data.step && margin > 0 && Number.isFinite(floor));
+  const contribution = ready ? frontier.orders * margin - budget : NaN;
+  const feasible = ready && contribution + 1e-9 >= floor;
+  get("forecast").hidden = get("comparison").hidden = !feasible;
+  if (!ready) {
+    get("status").textContent = "Enter a positive budget in increments of 50 within total capacity (" + format(data.caps.reduce((a,b)=>a+b)) + "), a positive margin, and a contribution floor.";
+    return;
+  }
+  if (!feasible) {
+    get("status").textContent = "No feasible allocation. The maximum projected net contribution at this budget is " + format(contribution,2) + ".";
+    return;
+  }
+  get("status").textContent = "Feasible at the fitted response. Total planned spend equals the daily budget.";
+  const current = data.current[budget];
+  const currentOrders = current.reduce((sum, spend, i) => sum + predict(spend,i), 0);
+  get("metrics").innerHTML = [
+    ["Paid orders", frontier.orders, currentOrders],
+    ["Cost per order", budget/frontier.orders, budget/currentOrders],
+    ["Net contribution", contribution, currentOrders*margin-budget]
+  ].map(([label, estimate, base]) => `<div><strong>${label}</strong><div class="value">${format(estimate,2)}</div><div class="muted">Current mix: ${format(base,2)}</div></div>`).join("");
+  const bar = (spend, cap, type) => `${format(spend)}<div class="track" aria-hidden="true"><div class="fill ${type}" style="width:${100*spend/cap}%"></div></div>`;
+  get("allocations").innerHTML = data.channels.map((name,i) => {
+    const spend = frontier.allocation[i], cap = data.caps[i];
+    return `<tr><th scope="row">${name}<br><span class="muted">Capacity ${format(cap)}</span></th><td>${bar(current[i],cap,"")}</td><td>${bar(spend,cap,"optimized")}</td><td>${spend + data.step <= cap ? format(predict(spend+data.step,i)-predict(spend,i),2) : "At capacity"}</td></tr>`;
+  }).join("");
+}
+const auction = data.auction;
+const scenarioSelect = get("scenario");
+const policySelect = get("policy");
+scenarioSelect.innerHTML = Object.keys(auction.scenarios).map(name => `<option>${name}</option>`).join("");
+policySelect.innerHTML = Object.keys(auction.arms).map(name => `<option>${name}</option>`).join("");
+scenarioSelect.value = "Stable market";
+policySelect.value = "Joint optimization";
+function renderAuction() {
+  const rows = Object.entries(auction.scenarios[scenarioSelect.value]);
+  const best = rows.reduce((a,b) => b[1].orders > a[1].orders ? b : a);
+  const max = Math.ceil(Math.max(...rows.map(([,row]) => row.orders)) / 10) * 10;
+  get("auction-summary").textContent = best[0] + " has the highest mean paid orders in this scenario. Order bars use a 0–" + format(max) + " scale.";
+  get("auction-comparison").innerHTML = rows.map(([name,row]) => `<tr><th scope="row">${name}</th><td>${format(row.spend,2)}</td><td>${format(row.orders,2)}<div class="track" aria-hidden="true"><div class="fill ${name===best[0]?"optimized":""}" style="width:${100*row.orders/max}%"></div></div></td><td>${format(row.cpa,2)}</td><td>${format(row.contribution,2)}</td></tr>`).join("");
+}
+function renderPolicy() {
+  const [budgets,bids] = auction.arms[policySelect.value];
+  get("auction-plan").innerHTML = data.channels.map((name,i) => `<tr><th scope="row">${name}</th><td>${format(budgets[i])}</td><td>${format(bids[i]/100,2)}</td></tr>`).join("");
+}
+scenarioSelect.addEventListener("change", renderAuction);
+policySelect.addEventListener("change", renderPolicy);
+renderAuction();
+renderPolicy();
+inputs.forEach(input => input.addEventListener("input",render));
+render();
+</script>
+</html>

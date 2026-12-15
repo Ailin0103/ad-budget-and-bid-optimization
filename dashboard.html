@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad Budget and Bid Optimization</title>
+<style>
+:root{font:15px/1.5 system-ui,sans-serif;color:#142b43;background:#f2f5f7}
+*{box-sizing:border-box}body{margin:0}main{max-width:1040px;margin:auto;padding:30px 18px}
+header{background:#142d43;color:white;padding:28px;border-radius:16px}
+h1{font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.15;margin:0 0 8px}h2{font-size:1.2rem;margin:0 0 10px}p{margin:0 0 8px}
+.card{background:white;border:1px solid #d9e3ea;border-radius:13px;padding:18px;margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}label{display:block;font-weight:650}
+input,select{width:100%;font:inherit;padding:8px;border:1px solid #758798;border-radius:6px;margin-top:5px;color:inherit}
+.value{font-size:1.5rem;font-weight:720}.muted{color:#43596b}.status{margin:12px 0 0;font-weight:650}
+.track{height:9px;background:#e6edf2;border-radius:5px;margin-top:4px}.fill{height:100%;background:#61758a;border-radius:5px}.optimized{background:#08786c}
+.table-scroll{overflow-x:auto}.auction-table{min-width:620px}.compact{max-width:380px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #dce4eb}a{color:#075f57}
+:focus-visible{outline:3px solid #08786c;outline-offset:2px}
+@media(max-width:610px){.grid{grid-template-columns:1fr}.card{padding:13px}th,td{padding:7px 4px}}
+</style>
+<main>
+<header><h1>Ad Budget and Bid Optimization</h1><p>Compare four simulated auction policies, then explore budget allocation with bids held fixed.</p></header>
+<section class="card">
+<h2>Phase 2 · Auction policy comparison</h2>
+<label class="compact">Holdout scenario<select id="scenario"></select></label>
+<p id="auction-summary" class="status" role="status"></p>
+<p class="muted">All policies plan the same 2,000 daily budget. Bids and inventory can limit delivered spend. Each row averages 1,000 simulated days.</p>
+<div class="table-scroll"><table class="auction-table">
+<thead><tr><th scope="col">Policy</th><th scope="col">Delivered spend</th><th scope="col">Paid orders</th><th scope="col">CPA</th><th scope="col">Net contribution</th></tr></thead>
+<tbody id="auction-comparison"></tbody>
+</table></div>
+</section>
+<section class="card">
+<h2>Planned budgets and maximum CPC bids</h2>
+<label class="compact">Policy<select id="policy"></select></label>
+<div class="table-scroll"><table>
+<thead><tr><th scope="col">Channel</th><th scope="col">Daily budget</th><th scope="col">Maximum CPC bid</th></tr></thead><tbody id="auction-plan"></tbody>
+</table></div>
+<p><a href="auction_results.md">Read the auction simulation and validation report</a></p>
+</section>
+<section class="card"><h2>Phase 1 · Fixed-bid budget planner</h2><div class="grid">
+<label>Daily budget<input id="budget" type="number" min="50" step="50"></label>
+<label>Gross margin per order<input id="margin" type="number" min="0.01" step="any"></label>
+<label>Minimum net contribution<input id="floor" type="number" step="any"></label>
+</div><p id="status" class="status" role="status"></p></section>
+<section class="card" id="forecast" hidden><h2>Projected daily performance</h2><div class="grid" id="metrics"></div></section>
+<section class="card" id="comparison" hidden><h2>Channel allocation</h2><p class="muted">Bar length shows planned spend as a share of the channel’s capacity. Marginal orders use the next 50 units of spend on the fitted curve.</p>
+<table><thead><tr><th scope="col">Channel / capacity</th><th scope="col">Current mix</th><th scope="col">Optimized</th><th scope="col">Orders per next 50</th></tr></thead><tbody id="allocations"></tbody></table></section>
+<p class="card"><a href="results.md">Read the holdout and stress-test results</a></p>
+</main>
+<script id="project-data" type="application/json">{"step": 50, "defaultBudget": 2000, "defaultMargin": 55, "defaultFloor": 250, "channels": ["Recommendation", "Search", "Live placements"], "caps": [1800, 1350, 1000], "fits": [[54.70944589840903, 1000], [47.03869801625124, 600], [24.889253496169843, 530]], "frontier": {"0": {"allocation": [0, 0, 0], "orders": -0.0}, "50": {"allocation": [0, 50, 0], "orders": 3.761006634963859}, "100": {"allocation": [0, 100, 0], "orders": 7.221299782846184}, "150": {"allocation": [0, 150, 0], "orders": 10.404923166535434}, "200": {"allocation": [0, 200, 0], "orders": 13.333998078982036}, "250": {"allocation": [0, 250, 0], "orders": 16.02887709220941}, "300": {"allocation": [50, 250, 0], "orders": 18.69708825392187}, "350": {"allocation": [100, 250, 0], "orders": 21.235169221723993}, "400": {"allocation": [100, 300, 0], "orders": 23.714577605945617}, "450": {"allocation": [150, 300, 0], "orders": 26.12887490428425}, "500": {"allocation": [200, 300, 0], "orders": 28.425425533956535}, "550": {"allocation": [200, 350, 0], "orders": 30.70659136944476}, "600": {"allocation": [200, 350, 50], "orders": 32.94727971486405}, "650": {"allocation": [250, 350, 50], "orders": 35.13182624866397}, "700": {"allocation": [250, 400, 50], "orders": 37.23060013444813}, "750": {"allocation": [300, 400, 50], "orders": 39.308605076589664}, "800": {"allocation": [300, 400, 100], "orders": 41.34757245588716}, "850": {"allocation": [350, 400, 100], "orders": 43.32423190111008}, "900": {"allocation": [350, 450, 100], "orders": 45.25519709229569}, "950": {"allocation": [400, 450, 100], "orders": 47.135453718808996}, "1000": {"allocation": [400, 450, 150], "orders": 48.990860331843045}, "1050": {"allocation": [450, 450, 150], "orders": 50.779415760594944}, "1100": {"allocation": [450, 500, 150], "orders": 52.55598949958891}, "1150": {"allocation": [500, 500, 150], "orders": 54.25731605076821}, "1200": {"allocation": [500, 500, 200], "orders": 55.94568720110833}, "1250": {"allocation": [500, 550, 200], "orders": 57.580213946846854}, "1300": {"allocation": [550, 550, 200], "orders": 59.19856582301293}, "1350": {"allocation": [600, 550, 200], "orders": 60.73798974681803}, "1400": {"allocation": [600, 550, 250], "orders": 62.27436302547061}, "1450": {"allocation": [600, 600, 250], "orders": 63.778200228449585}, "1500": {"allocation": [650, 600, 250], "orders": 65.24254556155334}, "1550": {"allocation": [650, 600, 300], "orders": 66.6406047802756}, "1600": {"allocation": [700, 600, 300], "orders": 68.03353314875419}, "1650": {"allocation": [700, 650, 300], "orders": 69.41713016786679}, "1700": {"allocation": [750, 650, 300], "orders": 70.7421246181854}, "1750": {"allocation": [750, 700, 300], "orders": 72.01509532771772}, "1800": {"allocation": [750, 700, 350], "orders": 73.28729239480577}, "1850": {"allocation": [800, 700, 350], "orders": 74.54766610324899}, "1900": {"allocation": [850, 700, 350], "orders": 75.74657066058725}, "1950": {"allocation": [850, 750, 350], "orders": 76.91776025187919}, "2000": {"allocation": [850, 750, 400], "orders": 78.07542607592536}, "2050": {"allocation": [900, 750, 400], "orders": 79.21585936803352}, "2100": {"allocation": [950, 750, 400], "orders": 80.30067307216702}, "2150": {"allocation": [950, 800, 400], "orders": 81.37821951410716}, "2200": {"allocation": [950, 800, 450], "orders": 82.43166492349808}, "2250": {"allocation": [1000, 800, 450], "orders": 83.46357163897149}, "2300": {"allocation": [1000, 850, 450], "orders": 84.45496222438223}, "2350": {"allocation": [1050, 850, 450], "orders": 85.4365422554804}, "2400": {"allocation": [1050, 850, 500], "orders": 86.3951498324823}, "2450": {"allocation": [1100, 850, 500], "orders": 87.32885764056523}, "2500": {"allocation": [1100, 900, 500], "orders": 88.24098101138847}, "2550": {"allocation": [1150, 900, 500], "orders": 89.129151352323}, "2600": {"allocation": [1150, 900, 550], "orders": 90.0014589996806}, "2650": {"allocation": [1200, 900, 550], "orders": 90.84631276194636}, "2700": {"allocation": [1200, 950, 550], "orders": 91.68550677472516}, "2750": {"allocation": [1250, 950, 550], "orders": 92.48915653279248}, "2800": {"allocation": [1250, 950, 600], "orders": 93.282933517133}, "2850": {"allocation": [1250, 1000, 600], "orders": 94.0550292813805}, "2900": {"allocation": [1300, 1000, 600], "orders": 94.81948457824703}, "2950": {"allocation": [1350, 1000, 600], "orders": 95.54665695034188}, "3000": {"allocation": [1350, 1000, 650], "orders": 96.26897309966989}, "3050": {"allocation": [1350, 1050, 650], "orders": 96.97933549512476}, "3100": {"allocation": [1400, 1050, 650], "orders": 97.67104325214538}, "3150": {"allocation": [1450, 1050, 650], "orders": 98.32901602377879}, "3200": {"allocation": [1450, 1050, 700], "orders": 98.98630469537405}, "3250": {"allocation": [1450, 1100, 700], "orders": 99.639869649675}, "3300": {"allocation": [1500, 1100, 700], "orders": 100.26575271057298}, "3350": {"allocation": [1500, 1150, 700], "orders": 100.86706149637504}, "3400": {"allocation": [1500, 1150, 750], "orders": 101.46517687592092}, "3450": {"allocation": [1550, 1150, 750], "orders": 102.06053525974366}, "3500": {"allocation": [1600, 1150, 750], "orders": 102.62685767255903}, "3550": {"allocation": [1600, 1200, 750], "orders": 103.18008846240375}, "3600": {"allocation": [1600, 1200, 800], "orders": 103.72435770468519}, "3650": {"allocation": [1650, 1200, 800], "orders": 104.26306024750942}, "3700": {"allocation": [1700, 1200, 800], "orders": 104.77548995729717}, "3750": {"allocation": [1700, 1250, 800], "orders": 105.28448685549478}, "3800": {"allocation": [1700, 1250, 850], "orders": 105.77975753105994}, "3850": {"allocation": [1750, 1250, 850], "orders": 106.26719574899842}, "3900": {"allocation": [1750, 1300, 850], "orders": 106.73549550224878}, "3950": {"allocation": [1800, 1300, 850], "orders": 107.19916107777806}, "4000": {"allocation": [1800, 1300, 900], "orders": 107.64984434815095}, "4050": {"allocation": [1800, 1350, 900], "orders": 108.08070092050123}, "4100": {"allocation": [1800, 1350, 950], "orders": 108.49081082648794}, "4150": {"allocation": [1800, 1350, 1000], "orders": 108.86400003950061}}, "auction": {"arms": {"Original policy": [[1400, 400, 200], [200, 200, 200]], "Budget only": [[0, 1950, 50], [200, 200, 200]], "Bid only": [[1400, 400, 200], [150, 150, 100]], "Joint optimization": [[400, 900, 700], [100, 150, 125]]}, "scenarios": {"Stable market": {"Original policy": {"spend": 2000, "orders": 73.633, "cpa": 27.161734548368262, "contribution": 2049.815, "floorHit": 1}, "Budget only": {"spend": 1899.76265877273, "orders": 93.497, "cpa": 20.318969151659733, "contribution": 3242.57234122727, "floorHit": 1}, "Bid only": {"spend": 1977.0540206567812, "orders": 99.154, "cpa": 19.93922605902718, "contribution": 3476.4159793432186, "floorHit": 1}, "Joint optimization": {"spend": 1785.9652109247684, "orders": 108.294, "cpa": 16.4918205156774, "contribution": 4170.204789075232, "floorHit": 1}}, "Search competition rises": {"Original policy": {"spend": 1999.9988362423435, "orders": 74.118, "cpa": 26.983982787478663, "contribution": 2076.4911637576565, "floorHit": 1}, "Budget only": {"spend": 1155.5207028584746, "orders": 56.007, "cpa": 20.631719300417352, "contribution": 1924.8642971415254, "floorHit": 1}, "Bid only": {"spend": 1987.0170658034526, "orders": 98.295, "cpa": 20.21483357041002, "contribution": 3419.2079341965473, "floorHit": 1}, "Joint optimization": {"spend": 1449.203378155814, "orders": 85.236, "cpa": 17.00224527377885, "contribution": 3238.776621844186, "floorHit": 1}}, "Recommendation inventory contracts": {"Original policy": {"spend": 1801.9758483172568, "orders": 67.188, "cpa": 26.819906059374542, "contribution": 1893.364151682743, "floorHit": 1}, "Budget only": {"spend": 1905.0232927686545, "orders": 94.296, "cpa": 20.20258858030727, "contribution": 3281.2567072313454, "floorHit": 1}, "Bid only": {"spend": 1261.333084649542, "orders": 69.653, "cpa": 18.10881203465094, "contribution": 2569.581915350458, "floorHit": 1}, "Joint optimization": {"spend": 1670.7849006646402, "orders": 102.183, "cpa": 16.350908670372178, "contribution": 3949.28009933536, "floorHit": 1}}}, "budget": 2000, "margin": 55, "floor": 250}, "current": {"0": [0, 0, 0], "50": [50, 0, 0], "100": [50, 50, 0], "150": [100, 50, 0], "200": [150, 50, 0], "250": [150, 50, 50], "300": [200, 50, 50], "350": [250, 50, 50], "400": [250, 100, 50], "450": [300, 100, 50], "500": [350, 100, 50], "550": [400, 100, 50], "600": [400, 150, 50], "650": [450, 150, 50], "700": [500, 150, 50], "750": [500, 150, 100], "800": [550, 150, 100], "850": [600, 150, 100], "900": [600, 200, 100], "950": [650, 200, 100], "1000": [700, 200, 100], "1050": [750, 200, 100], "1100": [750, 250, 100], "1150": [800, 250, 100], "1200": [850, 250, 100], "1250": [850, 250, 150], "1300": [900, 250, 150], "1350": [950, 250, 150], "1400": [950, 300, 150], "1450": [1000, 300, 150], "1500": [1050, 300, 150], "1550": [1100, 300, 150], "1600": [1100, 350, 150], "1650": [1150, 350, 150], "1700": [1200, 350, 150], "1750": [1200, 350, 200], "1800": [1250, 350, 200], "1850": [1300, 350, 200], "1900": [1300, 400, 200], "1950": [1350, 400, 200], "2000": [1400, 400, 200], "2050": [1450, 400, 200], "2100": [1450, 450, 200], "2150": [1500, 450, 200], "2200": [1550, 450, 200], "2250": [1550, 450, 250], "2300": [1600, 450, 250], "2350": [1650, 450, 250], "2400": [1650, 500, 250], "2450": [1700, 500, 250], "2500": [1750, 500, 250], "2550": [1800, 500, 250], "2600": [1800, 550, 250], "2650": [1800, 550, 300], "2700": [1800, 600, 300], "2750": [1800, 600, 350], "2800": [1800, 650, 350], "2850": [1800, 650, 400], "2900": [1800, 700, 400], "2950": [1800, 700, 450], "3000": [1800, 750, 450], "3050": [1800, 800, 450], "3100": [1800, 800, 500], "3150": [1800, 850, 500], "3200": [1800, 850, 550], "3250": [1800, 900, 550], "3300": [1800, 900, 600], "3350": [1800, 950, 600], "3400": [1800, 950, 650], "3450": [1800, 1000, 650], "3500": [1800, 1000, 700], "3550": [1800, 1050, 700], "3600": [1800, 1100, 700], "3650": [1800, 1100, 750], "3700": [1800, 1150, 750], "3750": [1800, 1150, 800], "3800": [1800, 1200, 800], "3850": [1800, 1200, 850], "3900": [1800, 1250, 850], "3950": [1800, 1250, 900], "4000": [1800, 1300, 900], "4050": [1800, 1350, 900], "4100": [1800, 1350, 950], "4150": [1800, 1350, 1000]}}</script>
+<script>
+const data = JSON.parse(document.getElementById("project-data").textContent);
+const get = id => document.getElementById(id);
+const inputs = ["budget", "margin", "floor"].map(get);
+inputs.forEach((input, i) => { input.value = [data.defaultBudget, data.defaultMargin, data.defaultFloor][i]; });
+const format = (value, digits = 0) => value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const predict = (spend, i) => -data.fits[i][0] * Math.expm1(-spend / data.fits[i][1]);
+function render() {
+  const [budget, margin, floor] = inputs.map(input => input.valueAsNumber);
+  const frontier = data.frontier[budget];
+  const ready = Boolean(frontier && budget >= data.step && margin > 0 && Number.isFinite(floor));
+  const contribution = ready ? frontier.orders * margin - budget : NaN;
+  const feasible = ready && contribution + 1e-9 >= floor;
+  get("forecast").hidden = get("comparison").hidden = !feasible;
+  if (!ready) {
+    get("status").textContent = "Enter a positive budget in increments of 50 within total capacity (" + format(data.caps.reduce((a,b)=>a+b)) + "), a positive margin, and a contribution floor.";
+    return;
+  }
+  if (!feasible) {
+    get("status").textContent = "No feasible allocation. The maximum projected net contribution at this budget is " + format(contribution,2) + ".";
+    return;
+  }
+  get("status").textContent = "Feasible at the fitted response. Total planned spend equals the daily budget.";
+  const current = data.current[budget];
+  const currentOrders = current.reduce((sum, spend, i) => sum + predict(spend,i), 0);
+  get("metrics").innerHTML = [
+    ["Paid orders", frontier.orders, currentOrders],
+    ["Cost per order", budget/frontier.orders, budget/currentOrders],
+    ["Net contribution", contribution, currentOrders*margin-budget]
+  ].map(([label, estimate, base]) => `<div><strong>${label}</strong><div class="value">${format(estimate,2)}</div><div class="muted">Current mix: ${format(base,2)}</div></div>`).join("");
+  const bar = (spend, cap, type) => `${format(spend)}<div class="track" aria-hidden="true"><div class="fill ${type}" style="width:${100*spend/cap}%"></div></div>`;
+  get("allocations").innerHTML = data.channels.map((name,i) => {
+    const spend = frontier.allocation[i], cap = data.caps[i];
+    return `<tr><th scope="row">${name}<br><span class="muted">Capacity ${format(cap)}</span></th><td>${bar(current[i],cap,"")}</td><td>${bar(spend,cap,"optimized")}</td><td>${spend + data.step <= cap ? format(predict(spend+data.step,i)-predict(spend,i),2) : "At capacity"}</td></tr>`;
+  }).join("");
+}
+const auction = data.auction;
+const scenarioSelect = get("scenario");
+const policySelect = get("policy");
+scenarioSelect.innerHTML = Object.keys(auction.scenarios).map(name => `<option>${name}</option>`).join("");
+policySelect.innerHTML = Object.keys(auction.arms).map(name => `<option>${name}</option>`).join("");
+scenarioSelect.value = "Stable market";
+policySelect.value = "Joint optimization";
+function renderAuction() {
+  const rows = Object.entries(auction.scenarios[scenarioSelect.value]);
+  const best = rows.reduce((a,b) => b[1].orders > a[1].orders ? b : a);
+  const max = Math.ceil(Math.max(...rows.map(([,row]) => row.orders)) / 10) * 10;
+  get("auction-summary").textContent = best[0] + " has the highest mean paid orders in this scenario. Order bars use a 0–" + format(max) + " scale.";
+  get("auction-comparison").innerHTML = rows.map(([name,row]) => `<tr><th scope="row">${name}</th><td>${format(row.spend,2)}</td><td>${format(row.orders,2)}<div class="track" aria-hidden="true"><div class="fill ${name===best[0]?"optimized":""}" style="width:${100*row.orders/max}%"></div></div></td><td>${format(row.cpa,2)}</td><td>${format(row.contribution,2)}</td></tr>`).join("");
+}
+function renderPolicy() {
+  const [budgets,bids] = auction.arms[policySelect.value];
+  get("auction-plan").innerHTML = data.channels.map((name,i) => `<tr><th scope="row">${name}</th><td>${format(budgets[i])}</td><td>${format(bids[i]/100,2)}</td></tr>`).join("");
+}
+scenarioSelect.addEventListener("change", renderAuction);
+policySelect.addEventListener("change", renderPolicy);
+renderAuction();
+renderPolicy();
+inputs.forEach(input => input.addEventListener("input",render));
+render();
+</script>
+</html>

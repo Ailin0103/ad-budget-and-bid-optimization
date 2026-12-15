@@ -1,0 +1,5 @@
+__pycache__/
+training.csv
+validation.csv
+.DS_Store
+auction_holdout.csv
